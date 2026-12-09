@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lease Takeover</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root { --bg:#f7f5f0; --card:#fff; --ink:#1f2328; --muted:#6b7078; --accent:#2f6f4f; --warn:#b7791f; --line:#e4e1d9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:20px 24px; border-bottom:1px solid var(--line); background:var(--card); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0; flex:1; }
+  main { max-width:900px; margin:0 auto; padding:24px; }
+  button { font:inherit; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .hidden { display:none !important; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:12px; }
+  .card h3 { margin:0 0 4px; font-size:17px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .score { font-weight:700; color:#fff; background:var(--accent); border-radius:999px; padding:2px 10px; font-size:14px; }
+  .score.mid { background:var(--warn); } .score.low { background:#9aa0a6; }
+  .tags span { display:inline-block; font-size:13px; background:#eef4f0; color:var(--accent); border-radius:6px; padding:1px 8px; margin:4px 6px 0 0; }
+  .tags span.flag { background:#fdf3e3; color:var(--warn); }
+  .snippet { margin:10px 0; white-space:pre-wrap; max-height:6.5em; overflow:hidden; }
+  .snippet.open { max-height:none; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .status { font-size:13px; padding:2px 8px; border-radius:6px; background:#f0f0f0; }
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+  select, input { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; }
+  label { display:block; margin:10px 0 4px; font-size:14px; }
+  dialog { border:none; border-radius:12px; padding:22px; max-width:420px; width:92%; }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  main { max-width:1200px; }
+  .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+  th[data-sort] { cursor:pointer; background:#faf9f6; position:sticky; top:0; }
+  tr.filters th { padding:4px 6px; background:#faf9f6; }
+  tr.filters input { width:100%; min-width:70px; padding:3px 6px; font-size:13px; }
+  td.blank { color:#c4c1b8; }
+  td.yes { color:#2f6f4f; font-weight:600; } td.no { color:#b42318; font-weight:600; } td.maybe { color:var(--warn); }
+  td.rowact { overflow:visible; max-width:none; }
+  td.rowact button { padding:2px 8px; margin-right:4px; }
+  tr.group td { background:#eef4f0; color:var(--accent); }
+  .pend { margin:6px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pend button { padding:4px 10px; font-size:14px; }
+  .msg { background:#f7f5f0; border-radius:10px; padding:10px 12px; margin:8px 0; white-space:pre-wrap; max-width:90%; }
+  .msg.me { background:#eef4f0; margin-left:auto; }
+  .filebtn { display:inline-block; margin:0; border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:8px; padding:8px 14px; cursor:pointer; font-size:16px; }
+  .tog { display:inline-block; margin:2px 12px 2px 0; font-size:14px; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1f2328; color:#fff; padding:10px 16px; border-radius:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏠 Lease Takeover</h1>
+  <span id="who" class="muted"></span>
+  <button id="signOutBtn" class="secondary hidden">Sign out</button>
+</header>
+
+<main>
+  <!-- Welcome / sign-in -->
+  <section id="welcome" class="panel">
+    <h2 style="margin-top:0">Find the next tenant for the studio</h2>
+    <p>This app reads replies to the Listings Project ad in your Gmail, ranks the applicants, and puts viewings on your Google Calendar.</p>
+    <p class="muted">It runs entirely in your browser. Nothing is stored on a server. Google will ask you to allow two things: <b>read your email</b> (to find the replies) and <b>edit calendar events</b> (to book viewings). You may see a "Google hasn't verified this app" screen. Click <b>Continue</b>; that is expected for a private app.</p>
+    <div class="actions">
+      <button id="signInBtn">Sign in with Google</button>
+      <button id="csvOnlyBtn" class="secondary">Import a Listings Project CSV</button>
+      <button id="demoBtn" class="secondary">Try with sample data</button>
+    </div>
+    <p id="configWarn" class="muted hidden" style="color:#b42318">Setup isn't finished yet: the Google Client ID is missing in <code>config.js</code>.</p>
+  </section>
+
+  <!-- Applicant list -->
+  <section id="app" class="hidden">
+    <div id="pending" class="panel hidden" style="border-color:#2f6f4f;background:#f3f8f5"></div>
+    <div class="toolbar">
+      <button id="scanBtn">🔄 Check for new replies</button>
+      <select id="filter">
+        <option value="all">Everyone</option>
+        <option value="new">New</option>
+        <option value="shortlist">Shortlist</option>
+        <option value="viewing">Viewing booked</option>
+        <option value="pass">Passed</option>
+      </select>
+      <label class="secondary filebtn">⬆ Import CSV<input type="file" id="csvInput" accept=".csv,text/csv" hidden></label>
+      <button id="viewBtn" class="secondary">Switch to cards</button>
+      <button id="csvBtn" class="secondary">Download as spreadsheet (CSV)</button>
+      <span id="count" class="muted"></span>
+    </div>
+    <details id="tableTools" class="panel" style="padding:12px 16px">
+      <summary><b>Columns &amp; grouping</b> <span class="muted">(tick what to show; click a column header to sort; type in the filter row to narrow down, or pick "(blank)")</span></summary>
+      <div id="colToggles" style="margin:10px 0"></div>
+      <select id="groupBy"></select>
+    </details>
+    <div id="list"></div>
+  </section>
+</main>
+
+<dialog id="bookDlg">
+  <form method="dialog" id="bookForm">
+    <h3 style="margin-top:0">Book a viewing</h3>
+    <div id="bookWho" class="muted"></div>
+    <label>Date</label><input type="date" id="bkDate" required>
+    <label>Start time</label><input type="time" id="bkTime" value="18:00" required>
+    <label>Length</label>
+    <select id="bkLen"><option value="15">15 min</option><option value="20" selected>20 min</option><option value="30">30 min</option></select>
+    <p id="bkFromEmail" class="muted" style="margin:6px 0 0"></p>
+    <label><input type="checkbox" id="bkInvite"> Send them a calendar invite</label>
+    <label><input type="checkbox" id="bkVirtual"> Video viewing (adds a Google Meet link)</label>
+    <div class="actions" style="margin-top:16px">
+      <button value="ok" id="bkOk">Add to calendar</button>
+      <button value="cancel" class="secondary" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="askDlg" style="max-width:560px">
+  <h3 style="margin-top:0">Ask what's missing</h3>
+  <div id="askWho" class="muted"></div>
+  <textarea id="askText" rows="12" style="width:100%;margin:10px 0;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px"></textarea>
+  <p class="muted" style="margin-top:0">The app never sends email. Copy this into your reply, or open it in Gmail to review and send.</p>
+  <form method="dialog" class="actions">
+    <button type="button" id="askCopy">Copy text</button>
+    <a id="askGmail" target="_blank" rel="noopener"><button type="button" class="secondary">Open in Gmail</button></a>
+    <button class="secondary">Close</button>
+  </form>
+</dialog>
+
+<dialog id="detailDlg" style="max-width:640px">
+  <div id="detailBody"></div>
+  <form method="dialog"><button class="secondary">Close</button></form>
+</dialog>
+
+<div id="toast" class="hidden"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
